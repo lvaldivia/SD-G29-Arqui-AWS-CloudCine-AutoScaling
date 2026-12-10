@@ -105,15 +105,18 @@ del ASG, edita `scripts/config.sh`.
 
 ### Opción B: con la consola, siguiendo la guía
 
-```bash
-./scripts/00-generar-user-data.sh   # crea user-data.txt
-```
-
-Sigue la guía tal cual, con dos cambios en la **Parte 2 (plantilla de lanzamiento)**:
+En la **Parte 2 (plantilla de lanzamiento)** de la guía:
 
 - **Detalles avanzados → Límite de saltos de respuesta de metadatos: `2`.** Sin esto, el contenedor no puede leer
   IMDSv2 y la página muestra el ID del contenedor en vez de `i-...`.
-- **Datos de usuario:** pega el contenido de `user-data.txt` en vez del script de Apache.
+- **Datos de usuario:** pega [`scripts/user-data-github.sh`](scripts/user-data-github.sh). La instancia instala Docker y git,
+  clona este repositorio, construye la imagen y la ejecuta en el puerto 80.
+
+**Puertos:** el contenedor escucha en el 8080, pero se publica en el **80** de la instancia (`-p 80:8080`).
+Los grupos de seguridad, el grupo de destino y el ALB usan HTTP 80, igual que en la guía. No abras el 8080.
+
+> Si cambias el código y no quieres subirlo a GitHub, `./scripts/00-generar-user-data.sh` crea `user-data.txt`
+> con tu copia local incrustada; pégalo en lugar de `user-data-github.sh`.
 
 ### Qué cambia respecto a la guía
 
