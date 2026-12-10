@@ -1,37 +1,39 @@
 # CloudCine: backend para la Actividad 4 (ALB + Auto Scaling)
 
-Backend en Python (Flask + gunicorn) empaquetado en Docker. Corre en las instancias EC2 de la guía
+Backend en Python (Flask + gunicorn) empaquetado en Docker, para la guía
 *Actividad 4 · CloudCine detrás de un balanceador*.
 
 ```
-Usuario ─► cloudcine-alb (HTTP 80, us-east-1a / us-east-1b) ─► cloudcine-tg ─► EC2 (Docker) en 1a | EC2 (Docker) en 1b
-                                                                               └──────── cloudcine-asg ────────┘
+1 · Construcción:  cloudcine-build (Session Manager → git clone → build.sh) ─► AMI cloudcine-web-ami-v1
+2 · Solicitudes:   Usuario ─► cloudcine-alb (HTTP 80) ─► cloudcine-tg ─► EC2 en 1a | EC2 en 1b  (cloudcine-asg, desde la AMI)
 ```
 
-La infraestructura (grupos de seguridad, plantilla de lanzamiento, grupo de destino, ALB y ASG) se crea en la consola
-siguiendo los pasos de abajo. Este repo solo aporta el **backend** y el script que **construye y ejecuta la imagen Docker**.
+La infraestructura se crea en la consola siguiendo los pasos de abajo. Este repo aporta el **backend** y
+[`scripts/build.sh`](scripts/build.sh), que **construye la imagen Docker y la ejecuta en el puerto 80**.
 
-## Scripts
+## build.sh
 
-| Script | Qué hace |
-|---|---|
-| [`scripts/build.sh`](scripts/build.sh) | Construye la imagen `cloudcine:<versión>` y la ejecuta con `-p 80:8080`. Si ya había un contenedor, lo reemplaza |
-| [`scripts/user-data.sh`](scripts/user-data.sh) | Datos de usuario de la plantilla: instala Docker y git, clona este repo y ejecuta `build.sh` |
-
-En una instancia ya creada (Amazon Linux 2023), a mano:
+En una instancia Amazon Linux 2023 (por ejemplo, conectado por Session Manager):
 
 ```bash
 sudo dnf install -y docker git
 sudo systemctl enable --now docker
+cd ~
 git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
 cd SD-G29-Arqui-AWS-CloudCine-AutoScaling
 sudo ./scripts/build.sh        # o: sudo ./scripts/build.sh v2   para otra versión
+curl -s localhost/salud/       # OK
+curl -s localhost/api/info     # JSON con "instance_id": "i-..."
 ```
+
+- Construye la imagen `cloudcine:<versión>` y la ejecuta con `-p 80:8080` y `--restart unless-stopped`
+  (el contenedor vuelve a levantarse solo cada vez que la instancia arranca; por eso sirve para crear una AMI).
+- Si ya había un contenedor `cloudcine`, lo reemplaza.
 
 **Puertos:** la aplicación escucha en el 8080 dentro del contenedor y se publica en el **puerto 80** de la instancia.
 Los grupos de seguridad, el grupo de destino y el ALB usan HTTP 80. No abras el 8080.
 
-**Metadatos:** para que el contenedor lea el ID y la zona de la instancia (IMDSv2), la instancia o la plantilla debe tener
+**Metadatos:** para que el contenedor lea el ID y la zona de la instancia (IMDSv2), la instancia y la plantilla deben tener
 **Límite de saltos de respuesta de metadatos = 2**.
 
 ## Rutas
@@ -48,21 +50,23 @@ Todas las respuestas llevan las cabeceras `X-CloudCine-Instance` y `X-CloudCine-
 
 ## Laboratorio paso a paso (consola de AWS)
 
-Son los mismos pasos de la guía *Actividad 4 · CloudCine detrás de un balanceador*.
-Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **VPC por defecto**.
+Son los mismos pasos de la guía. Duración: 60–75 min · Costo: < 0,25 USD · Región: **us-east-1** · Red: **VPC por defecto**.
 
 ### Antes de empezar
 
 - Inicia sesión con tu **usuario administrador**, no con el root.
 - Verifica que la región sea **us-east-1 (Norte de Virginia)** y que tu presupuesto de 10 USD siga activo.
-- Si en la Actividad 3 dejaste una instancia encendida, termínala: aquí el ASG crea las suyas.
+- Si en la Actividad 3 dejaste una instancia encendida, termínala.
 
 ### Lo que vas a crear
 
 | Recurso | Valor |
 |---|---|
 | Grupos de seguridad | `cloudcine-alb-sg`: HTTP 80 desde 0.0.0.0/0 · `cloudcine-app-sg`: HTTP 80 solo desde `cloudcine-alb-sg` |
-| Plantilla de lanzamiento | `cloudcine-web-lt` · Amazon Linux 2023 · t3.micro · `cloudcine-app-sg` · límite de saltos de metadatos 2 · datos de usuario de este repo |
+| Rol de IAM | `cloudcine-ssm-role` · para EC2 · política `AmazonSSMManagedInstanceCore` (Session Manager) |
+| Instancia de construcción | `cloudcine-build` · Amazon Linux 2023 · t3.micro · `cloudcine-app-sg` · `cloudcine-ssm-role` (temporal) |
+| AMI | `cloudcine-web-ami-v1` · Amazon Linux 2023 + Docker + CloudCine |
+| Plantilla de lanzamiento | `cloudcine-web-lt` · `cloudcine-web-ami-v1` · t3.micro · `cloudcine-app-sg` · límite de saltos de metadatos 2 |
 | Grupo de destino | `cloudcine-tg` · instancias · HTTP 80 · comprobación de estado en `/salud/` |
 | Balanceador | `cloudcine-alb` · ALB expuesto a internet · us-east-1a y us-east-1b |
 | Auto Scaling Group | `cloudcine-asg` · mín. 2 · deseada 2 · máx. 4 · comprobación ELB · CPU objetivo 50 % |
@@ -81,44 +85,75 @@ Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **
 
 1. **Crear grupo de seguridad**: nombre `cloudcine-app-sg`, descripción `HTTP solo desde el ALB`, VPC por defecto.
 2. **Reglas de entrada → Agregar regla**: Tipo **HTTP**, Origen **Personalizada** → elige `cloudcine-alb-sg` (aparece como `sg-…`).
-3. No agregues SSH. Agrega las etiquetas y haz clic en **Crear grupo de seguridad**.
+3. No agregues SSH: entrarás por Session Manager, que no necesita puertos de entrada. Agrega las etiquetas y crea el grupo.
 
 > **Comprueba:** el origen de la regla de `cloudcine-app-sg` es un ID de grupo de seguridad (`sg-…`), no un rango de IP.
 
-### Parte 2 · Plantilla de lanzamiento
+### Parte 2 · Construir CloudCine con Session Manager
 
-1. **EC2 → Plantillas de lanzamiento → Crear plantilla de lanzamiento**.
-2. Nombre `cloudcine-web-lt`, descripción de la versión `v1 pagina CloudCine`. Marca **Guía de Auto Scaling**.
-3. AMI: **Amazon Linux 2023** (64 bits x86). Tipo de instancia: `t3.micro`.
-4. Par de claves: **No incluir en la plantilla de lanzamiento**.
-5. Configuración de red: Subred **No incluir en la plantilla**; Grupos de seguridad `cloudcine-app-sg`.
-6. Etiquetas de recursos: `Proyecto=cloudcine`, `Clase=5`, `Entorno=dev` para **Instancias** y **Volúmenes**.
-7. **Detalles avanzados**: Versión de metadatos **Solo V2 (token obligatorio)** y **Límite de saltos de respuesta de metadatos = `2`**.
-8. **Datos de usuario**: pega [`scripts/user-data.sh`](scripts/user-data.sh):
+**2.1 · Rol de IAM para Session Manager**
 
-   ```bash
-   #!/bin/bash
-   # Datos de usuario de la plantilla de lanzamiento: despliega CloudCine desde GitHub.
-   dnf install -y docker git
-   systemctl enable --now docker
-   git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git /opt/cloudcine
-   bash /opt/cloudcine/scripts/build.sh
-   ```
+1. **IAM → Roles → Crear rol**. Entidad de confianza **Servicio de AWS**, caso de uso **EC2**.
+2. Marca la política `AmazonSSMManagedInstanceCore`.
+3. Nombre `cloudcine-ssm-role`, agrega las etiquetas y haz clic en **Crear rol**.
 
-9. Haz clic en **Crear plantilla de lanzamiento**.
+**2.2 · Lanzar la instancia cloudcine-build**
 
-> **Puertos:** la aplicación escucha en el 8080 dentro del contenedor y `-p 80:8080` la publica en el **puerto 80** de la
-> instancia. Todo usa HTTP 80: **no abras el 8080**.
-> **Límite de saltos = 2:** el contenedor está a un salto de red más que la instancia. Con el valor 1, IMDS no le responde.
+1. **EC2 → Instancias → Lanzar instancias**. Nombre `cloudcine-build` y las etiquetas.
+2. AMI **Amazon Linux 2023** (64 bits x86), tipo `t3.micro`, **Continuar sin un par de claves**.
+3. Red: VPC por defecto, **Asignar automáticamente la IP pública: Habilitar**, grupo de seguridad existente `cloudcine-app-sg`.
+4. **Detalles avanzados**: Perfil de instancia de IAM `cloudcine-ssm-role`, Versión de metadatos **Solo V2**,
+   **Límite de saltos de respuesta de metadatos = `2`**.
+5. **Lanzar instancia** y espera a que esté **En ejecución**.
 
-### Parte 3 · Grupo de destino y balanceador
+**2.3 · Entrar por Session Manager**
 
-**3.1 · Grupo de destino cloudcine-tg**
+1. Selecciona `cloudcine-build` → **Conectar** → pestaña **Administrador de sesiones** → **Conectar**.
+2. Si el botón está deshabilitado, espera 1–2 min: el agente de SSM tarda en registrarse.
+
+**2.4 · Clonar el repositorio y construir la imagen**
+
+```bash
+sudo dnf install -y docker git
+sudo systemctl enable --now docker
+cd ~
+git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
+cd SD-G29-Arqui-AWS-CloudCine-AutoScaling
+sudo ./scripts/build.sh
+curl -s localhost/salud/        # OK
+curl -s localhost/api/info      # "instance_id": "i-…"
+```
+
+> Si `instance_id` no empieza con `i-`, el límite de saltos de metadatos no está en 2.
+
+**2.5 · Crear la AMI**
+
+1. `exit` para cerrar la sesión. Selecciona `cloudcine-build` → **Acciones → Imagen y plantillas → Crear imagen**.
+2. Nombre `cloudcine-web-ami-v1`, descripción `Amazon Linux 2023 + Docker + CloudCine v1`. Deja marcado **Reiniciar**.
+3. **Etiquetar la imagen y las instantáneas juntas** con las etiquetas → **Crear imagen**.
+4. **EC2 → AMI**: espera a que pase a **Disponible** (3–8 min).
+5. Termina la instancia `cloudcine-build`.
+
+> **¿Por qué una AMI?** Cada instancia del ASG arranca con CloudCine ya instalado y listo en 1–2 min.
+> Para una versión nueva: otra AMI (`cloudcine-web-ami-v2`), una versión nueva de la plantilla y actualizar el ASG.
+
+### Parte 3 · Plantilla de lanzamiento
+
+1. **EC2 → Plantillas de lanzamiento → Crear plantilla de lanzamiento**. Nombre `cloudcine-web-lt`. Marca **Guía de Auto Scaling**.
+2. AMI: **Mis AMI → De mi propiedad →** `cloudcine-web-ami-v1`. Tipo `t3.micro`. Sin par de claves.
+3. Subred **No incluir en la plantilla**; grupo de seguridad `cloudcine-app-sg`.
+4. Etiquetas de recursos para **Instancias** y **Volúmenes**.
+5. **Detalles avanzados**: perfil `cloudcine-ssm-role` (opcional, para revisar instancias), metadatos **Solo V2**,
+   **límite de saltos `2`**. **Datos de usuario vacío.**
+6. **Crear plantilla de lanzamiento**.
+
+### Parte 4 · Grupo de destino y balanceador
+
+**4.1 · Grupo de destino cloudcine-tg**
 
 1. **EC2 → Grupos de destino → Crear grupo de destino**. Tipo **Instancias**, nombre `cloudcine-tg`.
-2. HTTP, puerto `80`, IPv4, VPC por defecto, versión de protocolo HTTP1.
-3. Comprobaciones de estado: HTTP, ruta `/salud/`. Deja la configuración avanzada por defecto.
-4. Agrega las etiquetas → **Siguiente**. **No registres instancias** (lo hará el ASG) → **Crear grupo de destino**.
+2. HTTP, puerto `80`, IPv4, VPC por defecto, HTTP1. Comprobación de estado: HTTP, ruta `/salud/`.
+3. Agrega las etiquetas → **Siguiente**. **No registres instancias** → **Crear grupo de destino**.
 
 | Comprobación de estado | Valor por defecto | Significa |
 |---|---|---|
@@ -126,82 +161,72 @@ Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **
 | Umbral sano | 5 | 5 respuestas 200 seguidas → Healthy |
 | Umbral no sano | 2 | 2 fallas seguidas → Unhealthy |
 
-**3.2 · Application Load Balancer cloudcine-alb**
+**4.2 · Application Load Balancer cloudcine-alb**
 
-1. **EC2 → Balanceadores de carga → Crear balanceador de carga → Application Load Balancer → Crear**.
-2. Nombre `cloudcine-alb`, esquema **Expuesto a Internet**, IPv4.
-3. Mapeo de red: VPC por defecto; marca **us-east-1a** y **us-east-1b**.
-4. Grupos de seguridad: **quita `default`** y elige `cloudcine-alb-sg`.
-5. Oyente: HTTP `80` → **Reenviar a** `cloudcine-tg`.
-6. Agrega las etiquetas → **Crear balanceador de carga**.
-7. Espera a que pase de *Aprovisionando* a **Activo** (2–5 min) y copia el **Nombre de DNS**.
+1. **EC2 → Balanceadores de carga → Crear → Application Load Balancer**.
+2. Nombre `cloudcine-alb`, **Expuesto a Internet**, IPv4. Subredes de **us-east-1a** y **us-east-1b**.
+3. Grupos de seguridad: **quita `default`** y elige `cloudcine-alb-sg`.
+4. Oyente HTTP `80` → **Reenviar a** `cloudcine-tg`. Etiquetas → **Crear balanceador de carga**.
+5. Espera a que esté **Activo** (2–5 min) y copia el **Nombre de DNS**. Un `503` ahora es normal: aún no hay instancias.
 
-> **Es normal:** si abres el DNS ahora verás un `503`: todavía no hay instancias.
+### Parte 5 · Auto Scaling Group
 
-### Parte 4 · Auto Scaling Group
+1. **EC2 → Grupos de Auto Scaling → Crear**. Nombre `cloudcine-asg`, plantilla `cloudcine-web-lt` (Default).
+2. Subredes de **us-east-1a** y **us-east-1b**; distribución **Equilibrado: mejor esfuerzo**.
+3. **Asociar a un balanceador existente** → `cloudcine-tg`. **Activar las comprobaciones de estado de ELB**, gracia `300` s.
+4. Capacidad deseada `2`, mínima `2`, máxima `4`. **Seguimiento de destino**: CPU promedio `50`, calentamiento `300` s.
+5. Sin notificaciones. Etiquetas con **Etiquetar instancias nuevas**. **Crear grupo de Auto Scaling**.
 
-1. **EC2 → Grupos de Auto Scaling → Crear grupo de Auto Scaling**.
-2. **Paso 1:** nombre `cloudcine-asg`, plantilla `cloudcine-web-lt`, versión **Default (1)**.
-3. **Paso 2:** VPC por defecto; subredes de **us-east-1a** y **us-east-1b**; distribución **Equilibrado: mejor esfuerzo**.
-4. **Paso 3:** **Asociar a un balanceador de carga existente** → grupo de destino `cloudcine-tg`.
-   Marca **Activar las comprobaciones de estado de Elastic Load Balancing**. Período de gracia: `300` s.
-5. **Paso 4:** deseada `2`, mínima `2`, máxima `4`. Política de **seguimiento de destino**: CPU promedio `50`, calentamiento `300` s.
-6. **Paso 5:** sin notificaciones.
-7. **Paso 6:** etiquetas `Proyecto=cloudcine`, `Clase=5`, `Entorno=dev` con **Etiquetar instancias nuevas**.
-8. **Paso 7:** **Crear grupo de Auto Scaling**.
-
-> **¿Por qué la comprobación de ELB?** Sin ella, el ASG solo revisa que la instancia esté encendida. Con ella, también la
-> reemplaza si el backend deja de responder en `/salud/` (lo verás en la Parte 6.2).
-
-### Parte 5 · Probar el balanceo
+### Parte 6 · Probar el balanceo
 
 1. `cloudcine-asg` → **Administración de instancias**: 2 instancias `InService`, una por zona.
-2. `cloudcine-tg` → **Destinos**: espera a que pasen de `initial` a **Healthy** (4–6 min: instalan Docker y construyen la imagen).
-3. Abre `http://<DNS del ALB>/` (http, no https) y recarga con **Ctrl + F5**: la instancia y la zona alternan entre 1a y 1b.
-4. Abre `http://<DNS del ALB>/salud/` (responde `OK`) y `http://<DNS del ALB>/api/info` (JSON).
-5. Abre `http://<IP pública de una instancia>/`: **debe dar timeout**, porque `cloudcine-app-sg` solo acepta tráfico del ALB.
+2. `cloudcine-tg` → **Destinos**: espera a que pasen a **Healthy** (2–4 min).
+3. Abre `http://<DNS del ALB>/` y recarga con **Ctrl + F5**: la instancia y la zona alternan entre 1a y 1b.
+4. `http://<DNS del ALB>/salud/` responde `OK`; `/api/info` muestra el JSON.
+5. `http://<IP pública de una instancia>/` **debe dar timeout**: `cloudcine-app-sg` solo acepta tráfico del ALB.
 
-### Parte 6 · Simular fallas
+### Parte 7 · Simular fallas
 
-**6.1 · Falla de la instancia**
+**7.1 · Falla de la instancia**
 
-1. **EC2 → Instancias** → selecciona una instancia del ASG → **Estado de la instancia → Terminar (eliminar) instancia**.
-2. Recarga la página: **sigue funcionando** desde la otra zona.
-3. En `cloudcine-tg` la instancia pasa a `draining`. En `cloudcine-asg` → **Actividad** verás *Terminating* y *Launching*.
-4. En 1–3 min hay una instancia nueva en la zona vacía. Cuando esté Healthy, vuelven a alternar las 2 zonas.
+1. Termina una instancia del ASG. La página **sigue funcionando** desde la otra zona.
+2. En `cloudcine-tg` pasa a `draining`; en `cloudcine-asg` → **Actividad** verás *Terminating* y *Launching*.
+3. En 1–3 min hay una instancia nueva en la zona vacía.
 
-**6.2 · Falla de la aplicación (la instancia sigue encendida)**
+**7.2 · Falla de la aplicación (la instancia sigue encendida)**
 
-1. Abre **CloudShell** y ejecuta `curl -X POST http://<DNS del ALB>/admin/romper`. La respuesta dice qué instancia quedó en falla.
-2. En `cloudcine-tg` esa instancia pasa a **Unhealthy** tras ~1 min y el ALB deja de enviarle tráfico.
-3. En `cloudcine-asg` → **Actividad**, el ASG la termina y lanza otra, aunque nunca se apagó.
-
-> `/admin/romper` no tiene autenticación: es solo para el laboratorio. Bórralo todo al terminar.
+1. En **CloudShell**: `curl -X POST http://<DNS del ALB>/admin/romper`. La respuesta dice qué instancia quedó en falla.
+2. Esa instancia pasa a **Unhealthy** en ~1 min y el ALB deja de enviarle tráfico.
+3. El ASG la termina y lanza otra, aunque nunca se apagó (comprobación de ELB).
 
 ### ¿Cómo sé que terminé?
 
-- [ ] Los 2 destinos de `cloudcine-tg` están **Healthy**.
-- [ ] Al recargar, la página alterna entre 2 zonas.
+- [ ] En Session Manager, `curl localhost/api/info` mostró un ID `i-…`.
+- [ ] La AMI `cloudcine-web-ami-v1` está **Disponible**.
+- [ ] Los 2 destinos de `cloudcine-tg` están **Healthy** y la página alterna entre 2 zonas.
 - [ ] Con la IP pública de una instancia, la página **no** abre.
-- [ ] Tras terminar una instancia, el ASG lanzó otra.
-- [ ] Tras `/admin/romper`, el destino quedó Unhealthy y el ASG lo reemplazó.
-- [ ] Borraste todos los recursos (ver Limpieza).
+- [ ] El ASG reemplazó la instancia terminada y la que falló con `/admin/romper`.
+- [ ] Borraste todos los recursos.
 
 ### Evidencia para entregar
 
-- Captura de la página en us-east-1a y otra en us-east-1b (con el DNS del ALB en la barra de direcciones).
-- Captura de `cloudcine-tg` con 2 destinos **Healthy**.
-- Captura del timeout al abrir la IP pública de una instancia.
-- Captura de la pestaña **Actividad** del ASG con el reemplazo de la instancia.
+- Terminal de Session Manager con la salida de `build.sh` y de `curl localhost/api/info`.
+- Página en us-east-1a y en us-east-1b (con el DNS del ALB en la barra de direcciones).
+- `cloudcine-tg` con 2 destinos **Healthy**.
+- Timeout al abrir la IP pública de una instancia.
+- Pestaña **Actividad** del ASG con el reemplazo.
 
 ### Limpieza (en este orden)
 
-1. **Grupos de Auto Scaling** → `cloudcine-asg` → Eliminar (escribe `delete`). Espera a que sus instancias queden *Terminada*.
-2. **Balanceadores de carga** → `cloudcine-alb` → Eliminar (escribe `confirmar`).
-3. **Grupos de destino** → `cloudcine-tg` → Eliminar.
-4. **Plantillas de lanzamiento** → `cloudcine-web-lt` → Eliminar plantilla.
-5. **Grupos de seguridad** → primero `cloudcine-app-sg` y luego `cloudcine-alb-sg`. Si no te deja, espera 2–5 min.
-6. **Resource Groups & Tag Editor**: región us-east-1, etiqueta `Proyecto=cloudcine`. No debe quedar nada.
+1. `cloudcine-asg` → Eliminar. Espera a que sus instancias queden *Terminada*.
+2. `cloudcine-alb` → Eliminar.
+3. `cloudcine-tg` → Eliminar.
+4. `cloudcine-web-lt` → Eliminar plantilla.
+5. **AMI** `cloudcine-web-ami-v1` → **Anular el registro**; luego borra su **instantánea**.
+6. Verifica que `cloudcine-build` esté *Terminada*.
+7. Grupos de seguridad: primero `cloudcine-app-sg`, luego `cloudcine-alb-sg` (si no te deja, espera 2–5 min).
+8. **IAM → Roles** → `cloudcine-ssm-role` → Eliminar.
+9. **Tag Editor**: etiqueta `Proyecto=cloudcine` en us-east-1. No debe quedar nada.
 
 ### Preguntas de cierre
 
@@ -209,7 +234,8 @@ Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **
 2. ¿Qué pasaría si las 2 instancias estuvieran en la misma AZ y esa AZ fallara?
 3. ¿Por qué se borra primero el ASG y no el ALB o las instancias?
 4. ¿Qué diferencia hay entre la comprobación de estado de EC2 y la de ELB en un ASG?
-5. El viernes a las 20:00 se estrena una película. Además de la política de seguimiento de destino, ¿qué tipo de escalado agregarías y por qué?
+5. ¿Qué ventaja tiene una AMI con CloudCine ya instalado frente a instalarlo con datos de usuario en cada arranque? ¿Y qué desventaja?
+6. El viernes a las 20:00 se estrena una película. Además del seguimiento de destino, ¿qué tipo de escalado agregarías y por qué?
 
 ## Estructura
 
@@ -219,7 +245,7 @@ tests/                pruebas con pytest
 Dockerfile            imagen python:3.12-slim (ECR Public), usuario sin privilegios, HEALTHCHECK
 gunicorn.conf.py      configuración del servidor
 docker-compose.yml    simulación local: nginx (en el papel del ALB) + 2 "instancias"
-scripts/              build.sh y user-data.sh
+scripts/build.sh      construye la imagen y ejecuta el contenedor en el puerto 80
 ```
 
 ## Probar en tu PC
@@ -240,14 +266,14 @@ docker run --rm -v "$PWD:/src" -w /src python:3.12-slim \
 
 | Problema | Solución |
 |---|---|
-| Los destinos quedan `Unhealthy` | Revisa que la ruta sea `/salud/` (con las barras) y que `cloudcine-app-sg` acepte HTTP 80 desde `cloudcine-alb-sg`. Espera 4–6 min: la instancia instala Docker y construye la imagen |
-| Siguen `Unhealthy` después de 6 min | EC2 → instancia → **Acciones → Monitorear y solucionar problemas → Obtener registro del sistema**: ahí sale el error de `dnf`, `git clone`, `docker build` o `docker run` |
-| Los destinos dicen "Request timed out" | La regla de `cloudcine-app-sg` no tiene como origen `cloudcine-alb-sg`, o el ALB quedó con el grupo `default` |
-| El DNS del ALB da 503 | No hay destinos sanos todavía. Revisa el grupo de destino y la pestaña Actividad del ASG |
-| El DNS del ALB no carga nada | Usa `http://` (no hay oyente HTTPS). Revisa que `cloudcine-alb-sg` permita HTTP 80 desde 0.0.0.0/0 y que el ALB esté Activo |
-| La página siempre muestra la misma zona | Recarga con Ctrl + F5 o usa una ventana de incógnito: el navegador reutiliza la conexión |
-| La página muestra un ID corto en vez de `i-…` | El contenedor no llega a IMDS: la plantilla debe tener **Límite de saltos de respuesta de metadatos = 2** |
+| El botón **Conectar** de Session Manager está deshabilitado | Falta el rol `cloudcine-ssm-role` (Acciones → Seguridad → Modificar rol de IAM) o la IP pública. Espera 1–2 min |
+| `build.sh`: "docker: command not found" o permiso denegado | Instala Docker (`sudo dnf install -y docker`, `sudo systemctl enable --now docker`) y usa `sudo` |
+| `/api/info` muestra un ID corto en vez de `i-…` | Límite de saltos de metadatos en 1: cámbialo a 2 en la instancia (Acciones → Configuración de la instancia → Modificar opciones de metadatos) y en la plantilla |
+| Los destinos quedan `Unhealthy` | Revisa la ruta `/salud/` (con las barras) y que `cloudcine-app-sg` acepte HTTP 80 desde `cloudcine-alb-sg` |
+| Las instancias del ASG no responden | La AMI se creó sin el contenedor en ejecución: comprueba `curl localhost/salud/` en `cloudcine-build` y crea otra AMI |
 | ¿Abro el puerto 8080? | No. El contenedor se publica en el puerto 80 de la instancia (`-p 80:8080`) |
-| El ASG lanza y termina instancias sin parar | Fallan las comprobaciones de ELB. Corrige el grupo de destino o el grupo de seguridad; si la imagen tarda, sube el período de gracia a 600 s |
-| El ASG no lanza instancias | Mira el error en la pestaña Actividad: suele ser una plantilla con subred incluida |
+| Los destinos dicen "Request timed out" | `cloudcine-app-sg` no tiene como origen `cloudcine-alb-sg`, o el ALB quedó con el grupo `default` |
+| El DNS del ALB da 503 | No hay destinos sanos todavía |
+| La página siempre muestra la misma zona | Ctrl + F5 o ventana de incógnito: el navegador reutiliza la conexión |
+| El ASG no lanza instancias | Mira la pestaña Actividad: suele ser una plantilla con subred incluida o una AMI que ya no existe |
 | `/admin/romper` responde 404 | El contenedor se lanzó con `CHAOS_ENABLED=false` |
