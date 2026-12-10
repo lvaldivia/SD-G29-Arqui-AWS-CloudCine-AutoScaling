@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudCine</title>
+  <style>
+    :root { --navy:#232F3E; --orange:#E07B00; --ok:#1E8E3E; --bad:#C00000; --bg:#F4F6F9; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui, -apple-system, "Segoe UI", Calibri, sans-serif; background:var(--bg); color:#1b1b1b; }
+    header { background:var(--navy); color:#fff; padding:20px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+    header h1 { margin:0; font-size:28px; }
+    header h1 span { color:var(--orange); }
+    main { max-width:960px; margin:24px auto; padding:0 16px; }
+    .card { background:#fff; border-radius:10px; padding:20px 24px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:20px; }
+    .servidor { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; }
+    .dato small { display:block; color:#666; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .dato b { font-family:Consolas, monospace; font-size:17px; word-break:break-all; }
+    .az { display:inline-block; padding:4px 12px; border-radius:999px; color:#fff; font-weight:700; background:var(--orange); }
+    .az.b { background:#0070C0; }
+    .estado.ok { color:var(--ok); } .estado.bad { color:var(--bad); }
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #e3e8ef; }
+    th { font-size:12px; text-transform:uppercase; color:#666; }
+    .estreno { background:var(--orange); color:#fff; font-size:11px; padding:2px 8px; border-radius:4px; margin-left:6px; }
+    .hint { color:#555; font-size:14px; }
+    code { background:#eef1f5; padding:1px 6px; border-radius:4px; }
+    footer { text-align:center; color:#777; font-size:13px; padding:20px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Cloud<span>Cine</span></h1>
+  {% set z = info.availability_zone %}
+  <span class="az {{ 'b' if z.endswith('b') else '' }}">Zona: {{ z }}</span>
+</header>
+<main>
+  <section class="card">
+    <h2>¿Quién atendió tu solicitud?</h2>
+    <div class="servidor">
+      <div class="dato"><small>Instancia</small><b>{{ info.instance_id }}</b></div>
+      <div class="dato"><small>Zona de disponibilidad</small><b>{{ info.availability_zone }}</b></div>
+      <div class="dato"><small>Tipo</small><b>{{ info.instance_type }}</b></div>
+      <div class="dato"><small>IP privada</small><b>{{ info.private_ip }}</b></div>
+      <div class="dato"><small>Versión</small><b>{{ info.version }}</b></div>
+      <div class="dato"><small>Estado</small>
+        <b class="estado {{ 'ok' if info.saludable else 'bad' }}">{{ 'Saludable' if info.saludable else 'En falla' }}</b></div>
+    </div>
+    <p class="hint">Recarga con <code>Ctrl + F5</code>: el balanceador alterna entre las instancias de cada zona.</p>
+  </section>
+
+  <section class="card">
+    <h2>Cartelera</h2>
+    <table>
+      <thead><tr><th>Película</th><th>Género</th><th>Duración</th><th>Funciones</th></tr></thead>
+      <tbody>
+      {% for p in peliculas %}
+        <tr>
+          <td>{{ p.titulo }}{% if p.estreno %}<span class="estreno">ESTRENO VIERNES</span>{% endif %}</td>
+          <td>{{ p.genero }}</td>
+          <td>{{ p.duracion }} min</td>
+          <td>{{ p.funciones | join(' · ') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if chaos %}
+  <section class="card">
+    <h2>Laboratorio de fallas</h2>
+    <p class="hint"><code>curl -X POST http://&lt;DNS del ALB&gt;/admin/romper</code> hace que <code>/salud/</code>
+      de la instancia que reciba la solicitud responda 503. Tras 2 comprobaciones fallidas el grupo de destino
+      la marca <b>Unhealthy</b> y el ASG la reemplaza.</p>
+  </section>
+  {% endif %}
+</main>
+<footer>Smart Data · Arquitecto de Soluciones en AWS · Actividad 4</footer>
+</body>
+</html>

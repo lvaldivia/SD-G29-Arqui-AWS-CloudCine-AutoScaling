@@ -1,0 +1,19 @@
+# Generado por scripts/00-generar-user-data.sh
+user-data.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Entorno y credenciales
+.env
+*.pem
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
