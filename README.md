@@ -9,6 +9,23 @@ Usuario ─► cloudcine-alb (HTTP 80, us-east-1a / us-east-1b) ─► cloudcine
                                                                                └──────── cloudcine-asg ────────┘
 ```
 
+## Inicio rápido (AWS CloudShell, sin instalar nada)
+
+1. Entra a la consola de AWS con tu usuario administrador, en la región **us-east-1**.
+2. Abre **CloudShell** (ícono `>_` arriba a la derecha).
+3. Ejecuta:
+
+```bash
+git clone https://github.com/lvaldivia/SD-G29-Arqui.git
+cd SD-G29-Arqui/scripts
+./01-desplegar.sh      # crea todo y muestra el DNS del ALB (5-8 min)
+./02-probar.sh         # espera 4-6 min a que las EC2 queden Healthy
+./99-limpiar.sh        # al terminar: borra todo (el ALB cobra aunque no tenga tráfico)
+```
+
+CloudShell ya trae AWS CLI, git, tar, base64 y curl, y usa las credenciales de tu sesión.
+Desde tu PC también funciona, pero necesitas AWS CLI configurada (`aws configure`) y Git Bash en Windows.
+
 ## Rutas
 
 | Ruta | Respuesta |
