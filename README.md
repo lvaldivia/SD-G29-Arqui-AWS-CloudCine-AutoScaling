@@ -1,39 +1,50 @@
 # CloudCine: backend para la Actividad 4 (ALB + Auto Scaling)
 
-Backend en Python (Flask + gunicorn) empaquetado en Docker. Reemplaza la página estática de Apache
-de la guía *Actividad 04 - CloudCine detrás de un balanceador* y corre en las instancias EC2 del ASG. Los scripts despliegan la misma
-arquitectura con AWS CLI y los mismos nombres de la guía.
+Backend en Python (Flask + gunicorn) empaquetado en Docker. Corre en las instancias EC2 de la guía
+*Actividad 4 · CloudCine detrás de un balanceador*.
 
 ```
 Usuario ─► cloudcine-alb (HTTP 80, us-east-1a / us-east-1b) ─► cloudcine-tg ─► EC2 (Docker) en 1a | EC2 (Docker) en 1b
                                                                                └──────── cloudcine-asg ────────┘
 ```
 
-## Inicio rápido con scripts (AWS CloudShell, sin instalar nada)
+La infraestructura (grupos de seguridad, plantilla de lanzamiento, grupo de destino, ALB y ASG) se crea en la consola
+siguiendo los pasos de abajo. Este repo solo aporta el **backend** y el script que **construye y ejecuta la imagen Docker**.
 
-1. Entra a la consola de AWS con tu usuario administrador, en la región **us-east-1**.
-2. Abre **CloudShell** (ícono `>_` arriba a la derecha).
-3. Ejecuta:
+## Scripts
+
+| Script | Qué hace |
+|---|---|
+| [`scripts/build.sh`](scripts/build.sh) | Construye la imagen `cloudcine:<versión>` y la ejecuta con `-p 80:8080`. Si ya había un contenedor, lo reemplaza |
+| [`scripts/user-data.sh`](scripts/user-data.sh) | Datos de usuario de la plantilla: instala Docker y git, clona este repo y ejecuta `build.sh` |
+
+En una instancia ya creada (Amazon Linux 2023), a mano:
 
 ```bash
+sudo dnf install -y docker git
+sudo systemctl enable --now docker
 git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
-cd SD-G29-Arqui-AWS-CloudCine-AutoScaling/scripts
-./01-desplegar.sh      # crea todo y muestra el DNS del ALB (5-8 min)
-./02-probar.sh         # espera 4-6 min a que las EC2 queden Healthy
-./99-limpiar.sh        # al terminar: borra todo (el ALB cobra aunque no tenga tráfico)
+cd SD-G29-Arqui-AWS-CloudCine-AutoScaling
+sudo ./scripts/build.sh        # o: sudo ./scripts/build.sh v2   para otra versión
 ```
 
-CloudShell ya trae AWS CLI, git, tar, base64 y curl, y usa las credenciales de tu sesión.
-Desde tu PC también funciona, pero necesitas AWS CLI configurada (`aws configure`) y Git Bash en Windows.
+**Puertos:** la aplicación escucha en el 8080 dentro del contenedor y se publica en el **puerto 80** de la instancia.
+Los grupos de seguridad, el grupo de destino y el ALB usan HTTP 80. No abras el 8080.
 
-### Desde una instancia EC2 (alternativa)
+**Metadatos:** para que el contenedor lea el ID y la zona de la instancia (IMDSv2), la instancia o la plantilla debe tener
+**Límite de saltos de respuesta de metadatos = 2**.
 
-1. Instala git: `sudo dnf install -y git` (Amazon Linux 2023 ya trae AWS CLI).
-2. Asigna a la instancia un rol IAM con permisos sobre EC2, Elastic Load Balancing, Auto Scaling, SSM
-   (lectura de parámetros) y Resource Groups Tagging (para el laboratorio basta `AdministratorAccess`):
-   **EC2 → instancia → Acciones → Seguridad → Modificar rol de IAM**. No uses `aws configure` con tus claves en la instancia.
-3. Clona y ejecuta los mismos comandos de arriba.
-4. Al terminar, `99-limpiar.sh` no borra esa instancia ni su rol: elimínalos a mano.
+## Rutas
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /` | Página de CloudCine con la instancia, la zona, el tipo, la IP privada y la cartelera |
+| `GET /salud/` | `OK` (200). Es la comprobación de estado de `cloudcine-tg` |
+| `GET /api/info` | Metadatos de la instancia en JSON (se leen con IMDSv2) |
+| `GET /api/peliculas`, `/api/peliculas/<id>` | Cartelera en JSON |
+| `POST /admin/romper` / `POST /admin/reparar` | Hacen que `/salud/` responda 503 o vuelva a 200 (solo con `CHAOS_ENABLED=true`, el valor por defecto de `build.sh`). Sin autenticación: solo para el laboratorio |
+
+Todas las respuestas llevan las cabeceras `X-CloudCine-Instance` y `X-CloudCine-AZ`.
 
 ## Laboratorio paso a paso (consola de AWS)
 
@@ -83,17 +94,15 @@ Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **
 5. Configuración de red: Subred **No incluir en la plantilla**; Grupos de seguridad `cloudcine-app-sg`.
 6. Etiquetas de recursos: `Proyecto=cloudcine`, `Clase=5`, `Entorno=dev` para **Instancias** y **Volúmenes**.
 7. **Detalles avanzados**: Versión de metadatos **Solo V2 (token obligatorio)** y **Límite de saltos de respuesta de metadatos = `2`**.
-8. **Datos de usuario**: pega [`scripts/user-data-github.sh`](scripts/user-data-github.sh):
+8. **Datos de usuario**: pega [`scripts/user-data.sh`](scripts/user-data.sh):
 
    ```bash
    #!/bin/bash
-   # Despliega el backend de CloudCine desde GitHub
+   # Datos de usuario de la plantilla de lanzamiento: despliega CloudCine desde GitHub.
    dnf install -y docker git
    systemctl enable --now docker
    git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git /opt/cloudcine
-   cd /opt/cloudcine
-   docker build -t cloudcine .
-   docker run -d --name cloudcine --restart unless-stopped -p 80:8080 -e CHAOS_ENABLED=true cloudcine
+   bash /opt/cloudcine/scripts/build.sh
    ```
 
 9. Haz clic en **Crear plantilla de lanzamiento**.
@@ -194,8 +203,6 @@ Duración: 45–60 min · Costo: < 0,15 USD · Región: **us-east-1** · Red: **
 5. **Grupos de seguridad** → primero `cloudcine-app-sg` y luego `cloudcine-alb-sg`. Si no te deja, espera 2–5 min.
 6. **Resource Groups & Tag Editor**: región us-east-1, etiqueta `Proyecto=cloudcine`. No debe quedar nada.
 
-O, desde CloudShell: `./scripts/99-limpiar.sh`.
-
 ### Preguntas de cierre
 
 1. ¿Por qué la IP pública de la instancia da timeout y el DNS del ALB no?
@@ -204,29 +211,18 @@ O, desde CloudShell: `./scripts/99-limpiar.sh`.
 4. ¿Qué diferencia hay entre la comprobación de estado de EC2 y la de ELB en un ASG?
 5. El viernes a las 20:00 se estrena una película. Además de la política de seguimiento de destino, ¿qué tipo de escalado agregarías y por qué?
 
-## Rutas
-
-| Ruta | Respuesta |
-|---|---|
-| `GET /` | Página de CloudCine con la instancia, la zona, el tipo, la IP privada y la cartelera |
-| `GET /salud/` | `OK` (200). Es la comprobación de estado de `cloudcine-tg` |
-| `GET /api/info` | Metadatos de la instancia en JSON (se leen con IMDSv2) |
-| `GET /api/peliculas`, `/api/peliculas/<id>` | Cartelera en JSON |
-| `POST /admin/romper` / `POST /admin/reparar` | Hacen que `/salud/` responda 503 o vuelva a 200. Solo funcionan con `CHAOS_ENABLED=true` |
-
-Todas las respuestas llevan las cabeceras `X-CloudCine-Instance` y `X-CloudCine-AZ`.
-
 ## Estructura
 
 ```
 cloudcine/            código Flask (metadatos IMDSv2, cartelera, plantilla HTML)
 tests/                pruebas con pytest
-Dockerfile            imagen python:3.12-slim, usuario sin privilegios, HEALTHCHECK
+Dockerfile            imagen python:3.12-slim (ECR Public), usuario sin privilegios, HEALTHCHECK
+gunicorn.conf.py      configuración del servidor
 docker-compose.yml    simulación local: nginx (en el papel del ALB) + 2 "instancias"
-scripts/              despliegue en EC2 (bash + AWS CLI)
+scripts/              build.sh y user-data.sh
 ```
 
-## 1. Probar en tu PC
+## Probar en tu PC
 
 ```bash
 docker compose up --build
@@ -239,69 +235,6 @@ Pruebas:
 docker run --rm -v "$PWD:/src" -w /src python:3.12-slim \
   sh -c "pip install -q -r requirements-dev.txt && pytest -q"
 ```
-
-## 2. Desplegar en EC2
-
-El backend corre **en las instancias EC2 del Auto Scaling Group**. No hace falta un registro de imágenes:
-los datos de usuario de `cloudcine-web-lt` llevan el código comprimido. Cada EC2, al arrancar:
-
-1. instala Docker (`dnf install -y docker`);
-2. extrae el código en `/opt/cloudcine`;
-3. construye la imagen ahí mismo (`docker build`);
-4. ejecuta el contenedor con `-p 80:8080` y `--restart unless-stopped`.
-
-Los recursos son exactamente los de la guía: 2 grupos de seguridad, plantilla de lanzamiento,
-grupo de destino, ALB y ASG. No se crean roles IAM ni repositorios.
-
-### Opción A: con scripts (AWS CLI)
-
-**Requisitos:** AWS CLI configurada con tu usuario administrador (`aws configure`) y una terminal bash:
-**Git Bash** en Windows, macOS/Linux o **AWS CloudShell** (sube la carpeta como .zip). Docker local **no**
-hace falta. Si en la Actividad 3 dejaste una instancia encendida, termínala antes.
-
-```bash
-cd scripts
-./01-desplegar.sh            # Partes 1-4: grupos de seguridad, plantilla, grupo de destino, ALB y ASG
-./02-probar.sh               # Parte 5: destinos healthy, reparto entre zonas y timeout por IP pública
-./03-simular-falla.sh        # Parte 6: termina una instancia y sigue la recuperación
-./03-simular-falla.sh app    # variante: la EC2 sigue encendida, pero /salud/ da 503 y el ASG la reemplaza
-APP_VERSION=v2 ./04-actualizar.sh   # opcional: despliega cambios del código sin cortar el servicio
-./99-limpiar.sh              # borra todo en el orden de la guía (pide escribir "borrar")
-```
-
-Todos los scripts se pueden volver a ejecutar sin problema. Para cambiar la región, los nombres o el tamaño
-del ASG, edita `scripts/config.sh`.
-
-### Opción B: con la consola, siguiendo la guía
-
-En la **Parte 2 (plantilla de lanzamiento)** de la guía:
-
-- **Detalles avanzados → Límite de saltos de respuesta de metadatos: `2`.** Sin esto, el contenedor no puede leer
-  IMDSv2 y la página muestra el ID del contenedor en vez de `i-...`.
-- **Datos de usuario:** pega [`scripts/user-data-github.sh`](scripts/user-data-github.sh). La instancia instala Docker y git,
-  clona este repositorio, construye la imagen y la ejecuta en el puerto 80.
-
-**Puertos:** el contenedor escucha en el 8080, pero se publica en el **80** de la instancia (`-p 80:8080`).
-Los grupos de seguridad, el grupo de destino y el ALB usan HTTP 80, igual que en la guía. No abras el 8080.
-
-> Si cambias el código y no quieres subirlo a GitHub, `./scripts/00-generar-user-data.sh` crea `user-data.txt`
-> con tu copia local incrustada; pégalo en lugar de `user-data-github.sh`.
-
-### Qué cambia respecto a la guía
-
-| Guía | Este backend |
-|---|---|
-| Apache sirve un HTML estático | Contenedor Docker con Flask + gunicorn en cada EC2 |
-| Límite de saltos de metadatos por defecto | `HttpPutResponseHopLimit=2` (el contenedor está a un salto más de IMDS) |
-| Instancias Healthy en 3-5 min | 4-6 min (además construye la imagen) |
-
-Todo lo demás es igual a la guía: grupo de destino en `/salud/`, ALB, ASG (2/2/4, comprobación ELB, gracia de
-300 s, CPU 50 %) y etiquetas `Proyecto=cloudcine`, `Clase=5` y `Entorno=dev`.
-
-### Costo
-
-Igual que la guía: menos de 0,15 USD por hora. **El ALB cobra aunque no tenga tráfico**: ejecuta
-`./99-limpiar.sh` al terminar.
 
 ## Problemas frecuentes
 
@@ -317,5 +250,4 @@ Igual que la guía: menos de 0,15 USD por hora. **El ALB cobra aunque no tenga t
 | ¿Abro el puerto 8080? | No. El contenedor se publica en el puerto 80 de la instancia (`-p 80:8080`) |
 | El ASG lanza y termina instancias sin parar | Fallan las comprobaciones de ELB. Corrige el grupo de destino o el grupo de seguridad; si la imagen tarda, sube el período de gracia a 600 s |
 | El ASG no lanza instancias | Mira el error en la pestaña Actividad: suele ser una plantilla con subred incluida |
-| En Git Bash, la ruta de salud queda como `C:/Program Files/Git/salud/` | `lib.sh` exporta `MSYS_NO_PATHCONV=1`; ejecuta los scripts con `./` desde Git Bash |
-| `/admin/romper` responde 404 | `CHAOS_ENABLED=false` en la configuración |
+| `/admin/romper` responde 404 | El contenedor se lanzó con `CHAOS_ENABLED=false` |
