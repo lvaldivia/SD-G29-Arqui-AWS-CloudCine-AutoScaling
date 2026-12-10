@@ -1,0 +1,22 @@
+sudo dnf install -y docker git
+sudo systemctl enable --now docker
+# Clonar el repositorio del curso
+cd ~
+git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
+cd SD-G29-Arqui-AWS-CloudCine-AutoScaling
+# Construir la imagen y ejecutar el contenedor en el puerto 80
+sudo ./scripts/build.sh
+# Comprobar
+curl -s localhost/salud/
+curl -s localhost/api/info
+sudo dnf install -y docker git
+sudo systemctl enable --now docker
+# Clonar el repositorio del curso
+cd ~
+git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
+cd SD-G29-Arqui-AWS-CloudCine-AutoScaling
+# Construir la imagen y ejecutar el contenedor en el puerto 80
+sudo ./scripts/build.sh
+# Comprobar
+curl -s localhost/salud/
+curl -s localhost/api/info
