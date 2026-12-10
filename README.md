@@ -16,8 +16,8 @@ Usuario ─► cloudcine-alb (HTTP 80, us-east-1a / us-east-1b) ─► cloudcine
 3. Ejecuta:
 
 ```bash
-git clone https://github.com/lvaldivia/SD-G29-Arqui.git
-cd SD-G29-Arqui/scripts
+git clone https://github.com/lvaldivia/SD-G29-Arqui-AWS-CloudCine-AutoScaling.git
+cd SD-G29-Arqui-AWS-CloudCine-AutoScaling/scripts
 ./01-desplegar.sh      # crea todo y muestra el DNS del ALB (5-8 min)
 ./02-probar.sh         # espera 4-6 min a que las EC2 queden Healthy
 ./99-limpiar.sh        # al terminar: borra todo (el ALB cobra aunque no tenga tráfico)
@@ -25,6 +25,15 @@ cd SD-G29-Arqui/scripts
 
 CloudShell ya trae AWS CLI, git, tar, base64 y curl, y usa las credenciales de tu sesión.
 Desde tu PC también funciona, pero necesitas AWS CLI configurada (`aws configure`) y Git Bash en Windows.
+
+### Desde una instancia EC2 (alternativa)
+
+1. Instala git: `sudo dnf install -y git` (Amazon Linux 2023 ya trae AWS CLI).
+2. Asigna a la instancia un rol IAM con permisos sobre EC2, Elastic Load Balancing, Auto Scaling, SSM
+   (lectura de parámetros) y Resource Groups Tagging (para el laboratorio basta `AdministratorAccess`):
+   **EC2 → instancia → Acciones → Seguridad → Modificar rol de IAM**. No uses `aws configure` con tus claves en la instancia.
+3. Clona y ejecuta los mismos comandos de arriba.
+4. Al terminar, `99-limpiar.sh` no borra esa instancia ni su rol: elimínalos a mano.
 
 ## Rutas
 
