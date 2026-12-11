@@ -13,6 +13,10 @@ Backend en Python (Flask + gunicorn) empaquetado en Docker, para la guía
 - **Puertos:** `cloudcine-alb-sg` abre HTTP 80 a internet; `cloudcine-app-sg` abre HTTP 80 solo desde el ALB.
   No se abre el 22 ni el 8080.
 
+La misma arquitectura con los iconos oficiales de AWS:
+
+![Arquitectura de CloudCine con iconos de AWS](docs/arquitectura-aws.svg)
+
 La infraestructura se crea en la consola siguiendo los pasos de abajo. Este repo aporta el **backend** y
 [`scripts/build.sh`](scripts/build.sh), que **construye la imagen Docker y la ejecuta en el puerto 80**.
 
