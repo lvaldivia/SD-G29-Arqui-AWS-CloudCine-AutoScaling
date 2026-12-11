@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="990" viewBox="0 0 1600 990" font-family="Arial, Helvetica, sans-serif">
+  <title>CloudCine · Actividad 4 · Arquitectura</title>
+  <defs>
+    <marker id="req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232F3E"/></marker>
+    <marker id="bld" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7D8998"/></marker>
+    <marker id="cw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E7157B"/></marker>
+  </defs>
+  <rect width="1600" height="990" fill="#FFFFFF"/>
+
+  <!-- Fuera de AWS -->
+  <rect x="60" y="20" width="370" height="64" rx="10" fill="#24292F"/>
+  <text x="245" y="47" text-anchor="middle" font-size="16" font-weight="bold" fill="#FFFFFF">GitHub · repo público</text>
+  <text x="245" y="70" text-anchor="middle" font-size="13" fill="#FFFFFF">SD-G29-Arqui-AWS-CloudCine-AutoScaling</text>
+
+  <rect x="905" y="20" width="200" height="64" rx="10" fill="#232F3E"/>
+  <text x="1005" y="47" text-anchor="middle" font-size="17" font-weight="bold" fill="#FFFFFF">Usuarios</text>
+  <text x="1005" y="70" text-anchor="middle" font-size="13" fill="#FFFFFF">navegador o curl</text>
+
+  <!-- AWS Cloud -->
+  <rect x="30" y="110" width="1540" height="800" rx="6" fill="none" stroke="#232F3E" stroke-width="2"/>
+  <rect x="30" y="110" width="240" height="34" fill="#232F3E"/>
+  <text x="45" y="133" font-size="16" font-weight="bold" fill="#FFFFFF">AWS Cloud · us-east-1</text>
+
+  <!-- VPC -->
+  <rect x="470" y="165" width="1075" height="655" rx="6" fill="#F4F9F1" stroke="#3F8624" stroke-width="2"/>
+  <text x="485" y="190" font-size="15" font-weight="bold" fill="#3F8624">VPC por defecto</text>
+  <text x="1530" y="190" text-anchor="end" font-size="16" font-weight="bold" fill="#545B64">2 · Solicitudes</text>
+
+  <!-- 1 · Construcción -->
+  <text x="60" y="180" font-size="16" font-weight="bold" fill="#545B64">1 · Construcción (una sola vez)</text>
+
+  <rect x="60" y="200" width="370" height="64" rx="10" fill="#E7157B"/>
+  <text x="245" y="227" text-anchor="middle" font-size="14" font-weight="bold" fill="#FFFFFF">Systems Manager · Session Manager</text>
+  <text x="245" y="250" text-anchor="middle" font-size="12" fill="#FFFFFF">terminal en el navegador, sin SSH ni puerto 22</text>
+  <line x1="245" y1="264" x2="245" y2="298" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+
+  <rect x="60" y="300" width="370" height="120" rx="10" fill="#FFFFFF" stroke="#ED7100" stroke-width="2.5"/>
+  <text x="245" y="326" text-anchor="middle" font-size="16" font-weight="bold" fill="#ED7100">EC2 cloudcine-build</text>
+  <text x="245" y="348" text-anchor="middle" font-size="13" fill="#232F3E">Amazon Linux 2023 · t3.micro · IP pública</text>
+  <text x="245" y="372" text-anchor="middle" font-size="12" font-family="Consolas, 'DejaVu Sans Mono', monospace" fill="#232F3E">git clone … &amp;&amp; sudo ./scripts/build.sh</text>
+  <rect x="130" y="385" width="230" height="24" rx="12" fill="#DD344C"/>
+  <text x="245" y="402" text-anchor="middle" font-size="12" font-weight="bold" fill="#FFFFFF">rol IAM cloudcine-ssm-role</text>
+
+  <path d="M430,52 H450 V360 H432" fill="none" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+
+  <line x1="245" y1="420" x2="245" y2="458" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+  <text x="255" y="444" font-size="12" fill="#545B64">Crear imagen</text>
+
+  <rect x="60" y="460" width="370" height="64" rx="10" fill="#ED7100"/>
+  <text x="245" y="487" text-anchor="middle" font-size="15" font-weight="bold" fill="#FFFFFF">AMI cloudcine-web-ami-v1</text>
+  <text x="245" y="510" text-anchor="middle" font-size="12" fill="#FFFFFF">Amazon Linux 2023 + Docker + CloudCine</text>
+  <line x1="245" y1="524" x2="245" y2="558" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+
+  <rect x="60" y="560" width="370" height="90" rx="10" fill="#FFFFFF" stroke="#ED7100" stroke-width="2.5"/>
+  <text x="245" y="586" text-anchor="middle" font-size="14" font-weight="bold" fill="#ED7100">Plantilla de lanzamiento cloudcine-web-lt</text>
+  <text x="245" y="608" text-anchor="middle" font-size="12" fill="#232F3E">AMI v1 · t3.micro · cloudcine-app-sg</text>
+  <text x="245" y="628" text-anchor="middle" font-size="12" fill="#232F3E">IMDSv2 · límite de saltos 2 · sin datos de usuario</text>
+  <line x1="430" y1="605" x2="513" y2="605" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+  <text x="472" y="596" text-anchor="middle" font-size="11" fill="#545B64">lanza</text>
+
+  <rect x="60" y="700" width="370" height="70" rx="10" fill="#E7157B"/>
+  <text x="245" y="728" text-anchor="middle" font-size="15" font-weight="bold" fill="#FFFFFF">Amazon CloudWatch</text>
+  <text x="245" y="752" text-anchor="middle" font-size="12" fill="#FFFFFF">alarma: CPU promedio del ASG &gt; 50 %</text>
+  <line x1="430" y1="735" x2="513" y2="735" stroke="#E7157B" stroke-width="2" marker-end="url(#cw)"/>
+  <text x="472" y="726" text-anchor="middle" font-size="11" fill="#E7157B">escala</text>
+
+  <!-- Zonas de disponibilidad -->
+  <rect x="495" y="355" width="505" height="445" rx="6" fill="none" stroke="#147EBA" stroke-width="1.5" stroke-dasharray="8 5"/>
+  <text x="510" y="378" font-size="14" font-weight="bold" fill="#147EBA">us-east-1a · subred pública</text>
+  <rect x="1025" y="355" width="505" height="445" rx="6" fill="none" stroke="#147EBA" stroke-width="1.5" stroke-dasharray="8 5"/>
+  <text x="1515" y="378" text-anchor="end" font-size="14" font-weight="bold" fill="#147EBA">us-east-1b · subred pública</text>
+
+  <!-- ALB y grupo de destino -->
+  <line x1="1005" y1="84" x2="1005" y2="203" stroke="#232F3E" stroke-width="2.5" marker-end="url(#req)"/>
+  <text x="1015" y="150" font-size="12" fill="#232F3E">HTTP 80 · DNS del ALB</text>
+
+  <rect x="760" y="205" width="490" height="72" rx="10" fill="#8C4FFF"/>
+  <text x="1005" y="234" text-anchor="middle" font-size="16" font-weight="bold" fill="#FFFFFF">Application Load Balancer · cloudcine-alb</text>
+  <text x="1005" y="258" text-anchor="middle" font-size="13" fill="#FFFFFF">expuesto a internet · oyente HTTP 80</text>
+
+  <rect x="1265" y="215" width="265" height="52" rx="8" fill="#FFFFFF" stroke="#DD344C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="1397" y="237" text-anchor="middle" font-size="13" font-weight="bold" fill="#DD344C">cloudcine-alb-sg</text>
+  <text x="1397" y="256" text-anchor="middle" font-size="12" fill="#232F3E">entrada HTTP 80 desde 0.0.0.0/0</text>
+
+  <line x1="1005" y1="277" x2="1005" y2="298" stroke="#232F3E" stroke-width="2.5" marker-end="url(#req)"/>
+  <rect x="830" y="300" width="350" height="44" rx="22" fill="#FFFFFF" stroke="#8C4FFF" stroke-width="2"/>
+  <text x="1005" y="327" text-anchor="middle" font-size="13" font-weight="bold" fill="#8C4FFF">cloudcine-tg · comprobación GET /salud/</text>
+
+  <!-- Auto Scaling Group -->
+  <rect x="515" y="395" width="1010" height="390" rx="10" fill="#FFF8F0" fill-opacity="0.6" stroke="#ED7100" stroke-width="2" stroke-dasharray="10 6"/>
+  <text x="530" y="772" font-size="14" font-weight="bold" fill="#ED7100">Auto Scaling Group cloudcine-asg · mín. 2 · deseada 2 · máx. 4 · comprobación ELB · CPU objetivo 50 %</text>
+
+  <line x1="930" y1="344" x2="770" y2="438" stroke="#232F3E" stroke-width="2.5" marker-end="url(#req)"/>
+  <line x1="1080" y1="344" x2="1280" y2="438" stroke="#232F3E" stroke-width="2.5" marker-end="url(#req)"/>
+
+  <!-- Instancia en 1a -->
+  <rect x="545" y="440" width="430" height="300" rx="10" fill="#FFFFFF" stroke="#ED7100" stroke-width="2.5"/>
+  <text x="760" y="466" text-anchor="middle" font-size="14" font-weight="bold" fill="#ED7100">EC2 t3.micro · desde cloudcine-web-ami-v1</text>
+  <rect x="575" y="485" width="370" height="115" rx="8" fill="#E8F0FE" stroke="#1D63ED" stroke-width="2"/>
+  <text x="760" y="510" text-anchor="middle" font-size="14" font-weight="bold" fill="#1D63ED">Docker · contenedor cloudcine</text>
+  <text x="760" y="533" text-anchor="middle" font-size="13" fill="#232F3E">Flask + gunicorn escuchando en :8080</text>
+  <text x="760" y="556" text-anchor="middle" font-size="12" font-family="Consolas, 'DejaVu Sans Mono', monospace" fill="#232F3E">--restart unless-stopped</text>
+  <text x="760" y="580" text-anchor="middle" font-size="12" fill="#232F3E">lee su instancia y su AZ con IMDSv2</text>
+  <text x="760" y="630" text-anchor="middle" font-size="12" fill="#232F3E">puerto 80 de la instancia → 8080 del contenedor</text>
+  <rect x="575" y="650" width="370" height="70" rx="8" fill="#FFFFFF" stroke="#DD344C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="760" y="677" text-anchor="middle" font-size="13" font-weight="bold" fill="#DD344C">cloudcine-app-sg</text>
+  <text x="760" y="700" text-anchor="middle" font-size="12" fill="#232F3E">entrada HTTP 80 solo desde cloudcine-alb-sg</text>
+
+  <!-- Instancia en 1b -->
+  <rect x="1075" y="440" width="430" height="300" rx="10" fill="#FFFFFF" stroke="#ED7100" stroke-width="2.5"/>
+  <text x="1290" y="466" text-anchor="middle" font-size="14" font-weight="bold" fill="#ED7100">EC2 t3.micro · desde cloudcine-web-ami-v1</text>
+  <rect x="1105" y="485" width="370" height="115" rx="8" fill="#E8F0FE" stroke="#1D63ED" stroke-width="2"/>
+  <text x="1290" y="510" text-anchor="middle" font-size="14" font-weight="bold" fill="#1D63ED">Docker · contenedor cloudcine</text>
+  <text x="1290" y="533" text-anchor="middle" font-size="13" fill="#232F3E">Flask + gunicorn escuchando en :8080</text>
+  <text x="1290" y="556" text-anchor="middle" font-size="12" font-family="Consolas, 'DejaVu Sans Mono', monospace" fill="#232F3E">--restart unless-stopped</text>
+  <text x="1290" y="580" text-anchor="middle" font-size="12" fill="#232F3E">lee su instancia y su AZ con IMDSv2</text>
+  <text x="1290" y="630" text-anchor="middle" font-size="12" fill="#232F3E">puerto 80 de la instancia → 8080 del contenedor</text>
+  <rect x="1105" y="650" width="370" height="70" rx="8" fill="#FFFFFF" stroke="#DD344C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="1290" y="677" text-anchor="middle" font-size="13" font-weight="bold" fill="#DD344C">cloudcine-app-sg</text>
+  <text x="1290" y="700" text-anchor="middle" font-size="12" fill="#232F3E">entrada HTTP 80 solo desde cloudcine-alb-sg</text>
+
+  <!-- Notas -->
+  <text x="490" y="852" font-size="14" fill="#232F3E">Si una instancia no responde /salud/, el ALB deja de enviarle tráfico y el ASG la reemplaza con la plantilla.</text>
+  <text x="490" y="880" font-size="13" fill="#545B64">Etiquetas en todos los recursos: Proyecto=cloudcine · Clase=5 · Entorno=dev</text>
+
+  <!-- Leyenda -->
+  <line x1="60" y1="950" x2="110" y2="950" stroke="#232F3E" stroke-width="2.5" marker-end="url(#req)"/>
+  <text x="120" y="955" font-size="13" fill="#232F3E">solicitud HTTP</text>
+  <line x1="260" y1="950" x2="310" y2="950" stroke="#7D8998" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#bld)"/>
+  <text x="320" y="955" font-size="13" fill="#232F3E">construcción (una sola vez)</text>
+  <rect x="530" y="938" width="40" height="24" rx="4" fill="#FFFFFF" stroke="#DD344C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="580" y="955" font-size="13" fill="#232F3E">grupo de seguridad</text>
+  <rect x="740" y="938" width="40" height="24" rx="4" fill="#FFF8F0" stroke="#ED7100" stroke-width="2" stroke-dasharray="10 6"/>
+  <text x="790" y="955" font-size="13" fill="#232F3E">Auto Scaling Group</text>
+  <rect x="950" y="938" width="40" height="24" rx="4" fill="none" stroke="#147EBA" stroke-width="1.5" stroke-dasharray="8 5"/>
+  <text x="1000" y="955" font-size="13" fill="#232F3E">zona de disponibilidad</text>
+</svg>

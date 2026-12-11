@@ -3,10 +3,15 @@
 Backend en Python (Flask + gunicorn) empaquetado en Docker, para la guía
 *Actividad 4 · CloudCine detrás de un balanceador*.
 
-```
-1 · Construcción:  cloudcine-build (Session Manager → git clone → build.sh) ─► AMI cloudcine-web-ami-v1
-2 · Solicitudes:   Usuario ─► cloudcine-alb (HTTP 80) ─► cloudcine-tg ─► EC2 en 1a | EC2 en 1b  (cloudcine-asg, desde la AMI)
-```
+![Arquitectura de CloudCine: construcción de la AMI y solicitudes a través del ALB y el Auto Scaling Group](docs/arquitectura.svg)
+
+- **1 · Construcción (una sola vez):** entras por Session Manager a `cloudcine-build`, clonas este repo y
+  ejecutas `build.sh`. De esa instancia sacas la AMI `cloudcine-web-ami-v1`, que usa la plantilla `cloudcine-web-lt`.
+- **2 · Solicitudes:** el usuario llama al DNS de `cloudcine-alb` (HTTP 80). El ALB reparte entre las instancias
+  sanas de `cloudcine-tg`, que `cloudcine-asg` mantiene en us-east-1a y us-east-1b. En cada instancia, el puerto 80
+  llega al contenedor en el 8080.
+- **Puertos:** `cloudcine-alb-sg` abre HTTP 80 a internet; `cloudcine-app-sg` abre HTTP 80 solo desde el ALB.
+  No se abre el 22 ni el 8080.
 
 La infraestructura se crea en la consola siguiendo los pasos de abajo. Este repo aporta el **backend** y
 [`scripts/build.sh`](scripts/build.sh), que **construye la imagen Docker y la ejecuta en el puerto 80**.
